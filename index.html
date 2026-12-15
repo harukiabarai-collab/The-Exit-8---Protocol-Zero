@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Exit 8: Protocol Zero — ทางออกที่ 8: ลูปต้องห้าม</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+Thai:wght@400;600;700;900&family=Noto+Serif+JP:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body {
+            font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+            background-color: #05070a;
+            color: #e2e8f0;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+        .jp-font {
+            font-family: 'Noto Serif JP', serif;
+        }
+        #gameFrame {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #0a0e14;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .game-btn {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            touch-action: manipulation;
+        }
+        .game-btn:active:not(:disabled),
+        .game-btn.pressed:not(:disabled) {
+            transform: scale(0.95) translateY(1px);
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            border-color: #38bdf8;
+        }
+        .game-btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        .game-btn.active-lens {
+            background: linear-gradient(180deg, #0891b2 0%, #155e75 100%);
+            border-color: #22d3ee;
+            box-shadow: 0 0 18px rgba(34, 211, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .door-btn-left {
+            background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+            border-color: #fbbf24;
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+        }
+        .door-btn-right {
+            background: linear-gradient(180deg, #047857 0%, #064e3b 100%);
+            border-color: #34d399;
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.85; }
+            50% { opacity: 1; }
+        }
+        .animate-pulse-glow {
+            animation: pulseGlow 2s infinite ease-in-out;
+        }
+        /* Custom scrollbar for modals */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.6);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col">
+
+    <!-- Top HUD Bar -->
+    <header class="w-full bg-slate-950/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="bg-amber-400 text-slate-950 font-black px-2.5 py-1 rounded-lg text-xs sm:text-sm tracking-wider shadow">
+                EXIT <span id="hudExitNum">0</span> / 8
+            </div>
+            <div class="flex items-center gap-1" id="progressDots" title="ความคืบหน้าทางออก"></div>
+            <span id="hudLoopCount" class="hidden md:inline-block text-xs text-slate-400 bg-slate-900 px-2 py-1 rounded-md border border-slate-800">
+                ลูปที่ 1
+            </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btnManual" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-300 flex items-center gap-1">
+                <span>📋</span><span class="hidden sm:inline">คู่มือ & จุดสังเกต</span>
+            </button>
+            <button id="btnCodex" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-300 flex items-center gap-1">
+                <span>📖</span><span>สมุดบันทึก</span>
+                <span id="codexBadge" class="bg-cyan-950 text-cyan-200 px-1.5 py-0.5 rounded text-[11px] border border-cyan-700/60">0/1000</span>
+            </button>
+            <button id="btnMusic" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-pink-300" title="เปิด/ปิดเพลงบรรเลงญี่ปุ่น">
+                🎵 เพลง: ON
+            </button>
+            <button id="btnSound" class="game-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-300" title="เปิด/ปิดเสียงเอฟเฟกต์">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Viewport -->
+    <main class="relative flex-1 w-full overflow-hidden flex flex-col">
+        <div id="gameFrame" class="flex-1 w-full">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Real-time Landmark Guide Card (Bottom Left) -->
+            <div id="landmarkCard" class="absolute bottom-3 left-3 max-w-[270px] sm:max-w-xs bg-slate-950/88 backdrop-blur-md border border-slate-700/80 rounded-xl p-2.5 sm:p-3 shadow-2xl pointer-events-none transition-opacity duration-200 z-10">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <span id="landmarkTitle" class="text-xs sm:text-sm font-bold text-amber-300">🚪 จุดเริ่มต้น (ประตูซ้าย)</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">เทียบสภาพปกติ</span>
+                </div>
+                <p id="landmarkDesc" class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                    ประตูเหล็กทางออกฉุกเฉินสีเทา ป้ายไฟเหนือประตูเขียนว่า "หันหลังกลับ"
+                </p>
+            </div>
+
+            <!-- Toast Notification Banner -->
+            <div id="toastBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-slate-950/95 border border-cyan-400/70 text-cyan-100 px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl z-20 whitespace-nowrap">
+            </div>
+
+            <!-- Talk to Bench Man Floating Button -->
+            <button id="btnTalkBench" class="hidden absolute top-4 right-3 game-btn border-amber-400/80 text-amber-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xl z-20 flex items-center gap-1.5 animate-bounce">
+                <span>💬</span><span>คุยกับชายบนม้านั่ง (C)</span>
+            </button>
+
+            <!-- Start Screen Overlay -->
+            <div id="startOverlay" class="absolute inset-0 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4 z-30">
+                <div class="max-w-lg w-full bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-7 shadow-2xl text-center">
+                    <div class="inline-block bg-amber-400 text-slate-950 font-black px-3 py-1 rounded-lg text-xs tracking-widest mb-2">
+                        SUBWAY ANOMALY LOOP • 1,000 ANOMALIES
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight mb-1">
+                        THE EXIT 8: <span class="text-amber-400">PROTOCOL ZERO</span>
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-400 mb-4">
+                        ทางออกที่ 8: ลูปต้องห้าม — ฉบับวิญญาณญี่ปุ่น & วัตถุอาถรรพ์ SCP
+                    </p>
+
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 text-left text-xs sm:text-sm space-y-2 mb-5">
+                        <div class="font-bold text-amber-300 mb-1">📜 กฎเหล็กของการเอาชีวิตรอด:</div>
+                        <p class="text-slate-300">1. สำรวจทางเดินจาก <b>ทางออก 0</b> ไปจนถึง <b>ทางออก 8</b></p>
+                        <p class="text-emerald-300">2. หากทุกอย่าง <b>ปกติดี</b> → เดินไปออก <b>ประตูขวา (ไปต่อ)</b></p>
+                        <p class="text-amber-300">3. หากเจอ <b>สิ่งผิดปกติ / ผีญี่ปุ่น</b> → หันหลังกลับออก <b>ประตูซ้าย</b></p>
+                        <p class="text-cyan-300">4. กดปุ่ม <b>👁️ เลนส์มิติ (Space)</b> เพื่อส่องหาสิ่งลี้ลับที่ซ่อนอยู่</p>
+                    </div>
+
+                    <button id="btnStartGame" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-base sm:text-lg shadow-lg transition transform active:scale-95">
+                        เริ่มสำรวจทางออกที่ 0 →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Victory / End Screen Overlay -->
+            <div id="winOverlay" class="hidden absolute inset-0 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4 z-30">
+                <div class="max-w-md w-full bg-slate-900 border border-emerald-500/60 rounded-2xl p-6 shadow-2xl text-center">
+                    <div class="text-4xl mb-2">☀️🚉</div>
+                    <h2 class="text-2xl font-black text-emerald-400 mb-1">คุณหลุดพ้นจากลูปแล้ว!</h2>
+                    <p class="text-sm text-slate-300 mb-4">ก้าวขึ้นบันไดสู่แสงสว่างของทางออกที่ 8 ได้สำเร็จ</p>
+                    <div id="winStats" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1 mb-5"></div>
+                    <button id="btnPlayAgain" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base shadow-lg">
+                        เล่นใหม่อีกครั้ง (เก็บสมุดบันทึกต่อ)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mini Corridor Map Bar -->
+        <div class="w-full bg-slate-950 border-t border-slate-800 px-4 py-1.5 flex items-center gap-3 shrink-0 z-20">
+            <span class="text-[11px] font-bold text-amber-400 shrink-0">↩️ ประตูซ้าย</span>
+            <div class="relative flex-1 h-2 bg-slate-800 rounded-full overflow-visible">
+                <div id="mapPlayerDot" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-cyan-400 border-2 border-white shadow-[0_0_8px_#22d3ee]" style="left: 10%;"></div>
+            </div>
+            <span class="text-[11px] font-bold text-emerald-400 shrink-0">ประตูขวา ➡️</span>
+        </div>
+
+        <!-- Bottom Controls Bar -->
+        <footer class="w-full bg-slate-950 border-t border-slate-800/90 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+            <!-- Left / Right Walk Controls -->
+            <div class="flex items-center gap-2">
+                <button id="btnLeft" class="game-btn px-4 sm:px-6 py-3 rounded-xl font-black text-sm sm:text-base text-slate-100 flex items-center gap-1.5">
+                    <span>◀</span><span>เดินซ้าย</span>
+                </button>
+                <button id="btnRight" class="game-btn px-4 sm:px-6 py-3 rounded-xl font-black text-sm sm:text-base text-slate-100 flex items-center gap-1.5">
+                    <span>เดินขวา</span><span>▶</span>
+                </button>
+            </div>
+
+            <!-- Dimension Lens Button -->
+            <button id="btnLens" class="game-btn px-3.5 sm:px-5 py-3 rounded-xl font-bold text-xs sm:text-sm text-cyan-300 flex items-center gap-1.5">
+                <span>👁️</span><span>เลนส์มิติ <span class="hidden sm:inline">(Space)</span></span>
+            </button>
+
+            <!-- Explicit Door Exit Buttons -->
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button id="btnExitLeft" disabled class="game-btn flex-1 sm:flex-initial px-3 sm:px-4 py-3 rounded-xl font-bold text-xs sm:text-sm text-amber-200">
+                    ↩️ หันหลังกลับ (ยังไม่ถึง)
+                </button>
+                <button id="btnExitRight" disabled class="game-btn flex-1 sm:flex-initial px-3 sm:px-4 py-3 rounded-xl font-bold text-xs sm:text-sm text-emerald-200">
+                    🚪 ไปต่อ (ยังไม่ถึง)
+                </button>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Dialogue Modal (Bench Man) -->
+    <div id="modalDialogue" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="max-w-md w-full bg-slate-900 border border-amber-500/50 rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-full bg-slate-800 border border-amber-400/50 flex items-center justify-center text-xl">
+                        💼
+                    </div>
+                    <div>
+                        <h3 id="dlgSpeaker" class="font-bold text-amber-300 text-sm sm:text-base">คุณซาโต้ (พนักงานออฟฟิศ)</h3>
+                        <p id="dlgMood" class="text-[11px] text-slate-400">กำลังนั่งพักเหนื่อยหลังเลิกงาน</p>
+                    </div>
+                </div>
+                <button id="btnCloseDialogue" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <p id="dlgText" class="text-sm sm:text-base text-slate-100 leading-relaxed min-h-[72px] mb-4 bg-slate-950/70 p-3.5 rounded-xl border border-slate-800">
+            </p>
+            <div class="flex justify-end gap-2">
+                <button id="btnNextDialogue" class="game-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-amber-300">
+                    คุยต่ออีกนิด 💬
+                </button>
+                <button id="btnCloseDialogue2" class="game-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300">
+                    เดินสำรวจต่อ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual & Normal Landmark Comparison Modal -->
+    <div id="modalManual" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="max-w-2xl w-full max-h-[85vh] bg-slate-900 border border-slate-700 rounded-2xl flex flex-col shadow-2xl">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                <h2 class="font-black text-amber-400 text-base sm:text-lg">📋 คู่มือ & จุดสังเกตสภาพปกติ (ทั้ง 8 จุด)</h2>
+                <button id="btnCloseManual" class="text-slate-400 hover:text-white font-bold text-lg px-2">✕</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm">
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-amber-300">1. ป้ายบอกทางออกและป้ายกฎสถานี</div>
+                    <p class="text-slate-300">สภาพปกติ: ป้ายสีเหลืองเขียนเลขทางออกปัจจุบันลูกศรชี้ขวา (→) และป้ายกฎ 3 ข้อเขียนชัดเจน</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-pink-300">2. โปสเตอร์อนิเมะสาวสถานี (駅マナー)</div>
+                    <p class="text-slate-300">สภาพปกติ: สาวเจ้าหน้าที่อนิเมะยิ้มสดใส เตือนให้ระวังชานชาลา ขนาดกรอบปกติ</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-cyan-300">3. ป้ายไฟอนิเมะจอใหญ่ & ม้านั่งคุณซาโต้</div>
+                    <p class="text-slate-300">สภาพปกติ: ป้ายไฟ "星屑の駅 STARLIGHT METRO" สาวผมชมพูซากุระ และคุณซาโต้นั่งก้มหน้าเล่นมือถือเงียบๆ</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-indigo-300">4. โปสเตอร์อนิเมะแสงจันทร์ (月夜の記憶)</div>
+                    <p class="text-slate-300">สภาพปกติ: ภาพหญิงสาวใต้พระจันทร์เสี้ยวสีทองพร้อมหิ่งห้อย ดวงตามองไปทางพระจันทร์</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-rose-300">5. ตู้กดน้ำซากุระ & ประตู STAFF ONLY</div>
+                    <p class="text-slate-300">สภาพปกติ: ตู้กดน้ำสีชมพูราคา ¥130 ไฟสีขาวนวล ประตูพนักงานปิดสนิทล็อกแน่น</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-emerald-300">6. นาฬิกาดิจิทัล & จุดน้ำหยด</div>
+                    <p class="text-slate-300">สภาพปกติ: นาฬิกาเดินหน้าทีละวินาที หยดน้ำหยดจากเพดานลงแอ่งน้ำบนพื้นตามแรงโน้มถ่วง</p>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="font-bold text-purple-300">7. มิติคู่ขนาน (ต้องใช้ 👁️ เลนส์มิติส่อง)</div>
+                    <p class="text-slate-300">สภาพปกติ: เมื่อเปิดเลนส์มิติจะเห็นเพียงตารางสแกนสีฟ้าสะอาดตา ไม่มีรอยแยกมิติ วิญญาณ หรือเงาเดินสวนทาง</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Anomaly Codex Modal (1,000 Entries) -->
+    <div id="modalCodex" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="max-w-2xl w-full max-h-[85vh] bg-slate-900 border border-cyan-700/60 rounded-2xl flex flex-col shadow-2xl">
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-black text-cyan-300 text-base sm:text-lg">📖 สมุดบันทึกสิ่งผิดปกติ (1,000 รูปแบบ)</h2>
+                    <p id="codexSubtitle" class="text-xs text-slate-400">ค้นพบแล้ว 0 / 1,000 รายการ</p>
+                </div>
+                <button id="btnCloseCodex" class="text-slate-400 hover:text-white font-bold text-lg px-2">✕</button>
+            </div>
+            <div id="codexList" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // ==========================================
+        // 1. WORLD CONSTANTS & LANDMARKS
+        // ==========================================
+        const VIRTUAL_HEIGHT = 540;
+        const CORRIDOR_WIDTH = 3400;
+        const FLOOR_Y = 435;
+        const CEILING_Y = 65;
+        const LEFT_DOOR_X = 180;
+        const RIGHT_DOOR_X = 3220;
+        const DOOR_INTERACT_DIST = 115;
+
+        const LANDMARKS = [
+            { x: 180, title: '🚪 ประตูซ้าย (ทางหันหลังกลับ)', desc: 'ประตูเหล็กสีเทา ป้ายไฟเหนือประตูเขียนว่า "หันหลังกลับ" ใช้หนีเมื่อพบสิ่งผิดปกติ' },
+            { x: 520, title: '🪧 ป้ายทางออก & กฎสถานี', desc: 'ป้ายเหลืองบอกเลขทางออกปัจจุบัน (ลูกศรชี้ขวา) และป้ายกฎ 3 ข้อของทางออกที่ 8' },
+            { x: 960, title: '🖼️ โปสเตอร์อนิเมะ (駅マナー)', desc: 'ภาพสาวเจ้าหน้าที่อนิเมะยิ้มสดใส เตือนมารยาทการใช้รถไฟใต้ดิน' },
+            { x: 1520, title: '🌸 ป้ายไฟอนิเมะ & ม้านั่งคุณซาโต้', desc: 'ป้ายไฟ "星屑の駅 STARLIGHT METRO" สาวผมซากุระ และคุณซาโต้นั่งก้มหน้าเล่นมือถือ' },
+            { x: 2050, title: '🌙 โปสเตอร์แสงจันทร์ (月夜の記憶)', desc: 'ภาพอนิเมะหญิงสาวใต้พระจันทร์เสี้ยวพร้อมหิ่งห้อย ดวงตามองไปทางพระจันทร์' },
+            { x: 2480, title: '🥤 ตู้กดน้ำซากุระ & ประตูพนักงาน', desc: 'ตู้กดน้ำสีชมพูราคา ¥130 และประตู STAFF ONLY ที่ปิดสนิท' },
+            { x: 2880, title: '⏱️ นาฬิกาดิจิทัล & จุดน้ำรั่ว', desc: 'นาฬิกาเดินหน้าปกติทีละวินาที หยดน้ำจากเพดานหยดลงพื้นตามแรงโน้มถ่วง' },
+            { x: 3220, title: '🚪 ประตูขวา (ทางไปต่อ)', desc: 'ประตูทางออกสู่บันไดขั้นถัดไป เข้าได้เฉพาะเมื่อมั่นใจว่าทางเดินปกติดีทุกจุด' }
+        ];
+
+        // ==========================================
+        // 2. 1,000 ANOMALIES DATABASE (HANDCRAFTED + PROCEDURAL)
+        // ==========================================
+        const BASE_ANOMALIES = [
+            // Japanese Ghosts & Urban Legends
+            { id: 1, code: 'JP-001', cat: 'ผีญี่ปุ่น', name: 'สาวปากฉีก (Kuchisake-onna)', x: 1240, lensOnly: false, hint: 'หญิงสาวใส่หน้ากากอนามัยถือกรรไกรยืนจ้องหลังเสาคอนกรีต' },
+            { id: 2, code: 'JP-002', cat: 'ผีญี่ปุ่น', name: 'ซาดาโกะทะลุจออนิเมะ', x: 1520, lensOnly: false, hint: 'หญิงชุดขาวผมยาวปิดหน้าคลานทะลุออกมาจากป้ายไฟอนิเมะ' },
+            { id: 3, code: 'JP-003', cat: 'ผีญี่ปุ่น', name: 'สาวคอยาว (Rokurokubi)', x: 960, lensOnly: false, hint: 'ตัวละครในโปสเตอร์ยืดคอยาวเลื้อยออกมาจากกรอบรูป' },
+            { id: 4, code: 'JP-004', cat: 'ผีญี่ปุ่น', name: 'ฮานาโกะซังหลังประตู STAFF', x: 2560, lensOnly: false, hint: 'ประตูพนักงานแง้มเปิดออก มีเด็กหญิงชุดแดงแอบมองอยู่' },
+            { id: 5, code: 'JP-005', cat: 'ผีญี่ปุ่น', name: 'เทเคเทเค (Teke-Teke)', x: 2250, lensOnly: false, hint: 'เงาร่างท่อนบนใช้ข้อศอกคลานไล่ตามพื้นทางเดิน' },
+            { id: 6, code: 'JP-006', cat: 'ผีญี่ปุ่น', name: 'เด็กผีในตู้กดน้ำ', x: 2430, lensOnly: false, hint: 'ใบหน้าซีดเผือกและรอยมือเปื้อนเลือดกดแนบกระจกตู้กดน้ำ' },
+            { id: 7, code: 'JP-007', cat: 'ผีญี่ปุ่น', name: 'วิญญาณกิโมโนขาวในเลนส์มิติ', x: 1800, lensOnly: true, hint: 'เมื่อเปิดเลนส์มิติจะเห็นวิญญาณชุดกิโมโนลอยอยู่กลางทางเดิน' },
+            { id: 8, code: 'JP-008', cat: 'ผีญี่ปุ่น', name: 'คุณซาโต้เกาะเพดาน', x: 1520, lensOnly: false, hint: 'ม้านั่งว่างเปล่า แต่คุณซาโต้กลับเกาะเพดานห้อยหัวจ้องคุณอยู่' },
+
+            // SCP Foundation Inspired Anomalies
+            { id: 9, code: 'SCP-173-JP', cat: 'วัตถุ SCP', name: 'รูปปั้นห้ามละสายตา', x: 1950, lensOnly: false, hint: 'รูปปั้นคอนกรีตปริศนาที่จะพุ่งเข้าประชิดทันทีที่คุณหันหลังให้' },
+            { id: 10, code: 'SCP-096-JP', cat: 'วัตถุ SCP', name: 'ร่างผอมสูงร้องไห้', x: 2700, lensOnly: false, hint: 'ร่างผอมสูงสีซีดนั่งกุมหน้าร้องไห้โหยหวนกลางทางเดิน' },
+            { id: 11, code: 'SCP-087-JP', cat: 'วัตถุ SCP', name: 'ใบหน้าในความมืด', x: 1320, lensOnly: false, hint: 'ใบหน้าขาวซีดไร้รูม่านตาจ้องมองจากความมืดข้างป้ายไฟ' },
+            { id: 12, code: 'SCP-106-JP', cat: 'วัตถุ SCP', name: 'รอยคราบมิติผุพัง', x: 1120, lensOnly: true, hint: 'คราบกัดกร่อนสีดำบนกำแพงพร้อมมือเงายื่นออกมาในเลนส์มิติ' },
+
+            // Rule-Bending & Words
+            { id: 13, code: 'RULE-01', cat: 'บิดกฎ', name: 'ป้ายทางออกโกหก (EXIT 666)', x: 520, lensOnly: false, hint: 'ป้ายทางออกเปลี่ยนเป็นเลข 666 สีแดงเลือดและลูกศรชี้กลับ' },
+            { id: 14, code: 'RULE-02', cat: 'บิดกฎ', name: 'ป้ายกฎถูกเขียนทับด้วยเลือด', x: 520, lensOnly: false, hint: 'ป้ายกฎสถานีถูกขีดฆ่าและเขียนทับว่า "ห้ามหันกลับ ตายสถานเดียว"' },
+            { id: 15, code: 'RULE-03', cat: 'บิดกฎ', name: 'โปสเตอร์อนิเมะตาแดงสยองขวัญ', x: 960, lensOnly: false, hint: 'สาวเจ้าหน้าที่อนิเมะเปลี่ยนเป็นใบหน้าสยองขวัญตาแดงก่ำ' },
+            { id: 16, code: 'RULE-04', cat: 'บิดกฎ', name: 'ดวงตาในโปสเตอร์แอบมองตาม', x: 2050, lensOnly: false, hint: 'ดวงตาของสาวในโปสเตอร์แสงจันทร์กลอกตามตำแหน่งการเดินของคุณ' },
+
+            // Spatial & Dimension
+            { id: 17, code: 'DIM-01', cat: 'มิติพื้นที่', name: 'โปสเตอร์ขยายใหญ่ผิดสัดส่วน', x: 2050, lensOnly: false, hint: 'กรอบโปสเตอร์แสงจันทร์ขยายใหญ่จนเกือบชนเพดาน' },
+            { id: 18, code: 'DIM-02', cat: 'มิติพื้นที่', name: 'เงาแฝด ECHOPLEX เดินสวนทาง', x: 1700, lensOnly: false, hint: 'ร่างเงาสีดำของตัวคุณเองเดินสวนทางมาจากฝั่งขวา' },
+            { id: 19, code: 'DIM-03', cat: 'มิติพื้นที่', name: 'รอยแยกมิติคู่ขนาน', x: 2300, lensOnly: true, hint: 'รอยฉีกขาดสีม่วงนีออนกลางอากาศ มองเห็นผ่านเลนส์มิติเท่านั้น' },
+            { id: 20, code: 'DIM-04', cat: 'มิติพื้นที่', name: 'หลุมดำไร้ก้นบึ้งกลางพื้น', x: 2150, lensOnly: false, hint: 'พื้นกระเบื้องหายไปกลายเป็นห้วงอวกาศมืดมิด' },
+
+            // Time & Causality
+            { id: 21, code: 'TIME-01', cat: 'ย้อนเวลา', name: 'นาฬิกาเดินถอยหลังความเร็วสูง', x: 2880, lensOnly: false, hint: 'ตัวเลขนาฬิกาดิจิทัลวิ่งถอยหลังอย่างบ้าคลั่ง' },
+            { id: 22, code: 'TIME-02', cat: 'ย้อนเวลา', name: 'หยดน้ำลอยย้อนขึ้นเพดาน', x: 2880, lensOnly: false, hint: 'หยดน้ำจากพื้นลอยย้อนแรงโน้มถ่วงกลับขึ้นไปบนเพดาน' },
+            { id: 23, code: 'TIME-03', cat: 'ย้อนเวลา', name: 'แก้วกาแฟแตกและประกอบร่างซ้ำ', x: 1620, lensOnly: false, hint: 'แก้วกาแฟข้างม้านั่งแตกกระจายแล้วประกอบร่างย้อนกลับวนซ้ำ' },
+            { id: 24, code: 'LIGHT-01', cat: 'บรรยากาศ', name: 'หลอดไฟฟลูออเรสเซนต์สีเลือด', x: 1400, lensOnly: false, hint: 'หลอดไฟเพดานเปลี่ยนเป็นสีแดงฉานและช็อตเปรี๊ยะๆ' }
+        ];
+
+        // Build full 1,000 anomalies list combining handcrafted + procedural variations
+        const ANOMALIES = [...BASE_ANOMALIES];
+        const PROC_TEMPLATES = [
+            { cat: 'ผีญี่ปุ่น', visual: 'ghost_spirit', prefix: 'วิญญาณเร่ร่อนชานชาลา', xRange: [700, 2900], lensOnly: false, hint: 'เงาร่างโปร่งแสงในชุดญี่ปุ่นโบราณยืนจ้องมองเงียบงัน' },
+            { cat: 'ผีญี่ปุ่น', visual: 'ghost_lens', prefix: 'เสียงกระซิบในเลนส์มิติ', xRange: [650, 3000], lensOnly: true, hint: 'เปิดเลนส์มิติเพื่อมองเห็นวิญญาณที่ซ่อนตัวอยู่ข้างกำแพง' },
+            { cat: 'วัตถุ SCP', visual: 'scp_stain', prefix: 'รอยแยกวัตถุอาถรรพ์', xRange: [750, 2950], lensOnly: false, hint: 'คราบสสารมืดปริศนาแผ่ขยายบนผนังกระเบื้อง' },
+            { cat: 'มิติพื้นที่', visual: 'dim_rift', prefix: 'คลื่นบิดเบือนมิติ', xRange: [600, 3050], lensOnly: true, hint: 'ตรวจพบความผิดเพี้ยนของมิติเวลาเมื่อส่องด้วยเลนส์มิติ' },
+            { cat: 'บรรยากาศ', visual: 'blood_light', prefix: 'คลื่นไฟอาถรรพ์สีแดง', xRange: [800, 2800], lensOnly: false, hint: 'แสงไฟในทางเดินเปลี่ยนเป็นสีแดงเลือดอย่างผิดธรรมชาติ' },
+            { cat: 'ย้อนเวลา', visual: 'reverse_drip', prefix: 'ความผันผวนแรงโน้มถ่วง', xRange: [850, 2900], lensOnly: false, hint: 'ละอองน้ำและฝุ่นลอยย้อนขึ้นเพดานในจุดที่ไม่ควรมี' }
+        ];
+
+        for (let i = 25; i <= 1000; i++) {
+            const tpl = PROC_TEMPLATES[(i - 25) % PROC_TEMPLATES.length];
+            const pseudoRand = ((i * 9301 + 49297) % 233280) / 233280;
+            const posX = Math.floor(tpl.xRange[0] + pseudoRand * (tpl.xRange[1] - tpl.xRange[0]));
+            const codeNum = String(i).padStart(4, '0');
+            ANOMALIES.push({
+                id: i,
+                code: `ANM-${codeNum}`,
+                cat: tpl.cat,
+                name: `${tpl.prefix} #${codeNum}`,
+                x: posX,
+                lensOnly: tpl.lensOnly,
+                visual: tpl.visual,
+                hint: `${tpl.hint} (พิกัด ${Math.round(posX / 100)}m)`
+            });
+        }
+
+        // ==========================================
+        // 3. GAME STATE & PERSISTENCE
+        // ==========================================
+        let discoveredSet = new Set();
+        try {
+            const saved = JSON.parse(localStorage.getItem('exit8_discovered_v1') || '[]');
+            if (Array.isArray(saved)) discoveredSet = new Set(saved);
+        } catch (e) {}
+
+        function saveDiscovered() {
+            try {
+                localStorage.setItem('exit8_discovered_v1', JSON.stringify([...discoveredSet]));
+            } catch (e) {}
+        }
+
+        const state = {
+            started: false,
+            paused: false,
+            won: false,
+            exitLevel: 0,
+            loopNumber: 1,
+            playerX: 260,
+            playerVx: 0,
+            facing: 1, // 1 = right, -1 = left
+            walkPhase: 0,
+            cameraX: 0,
+            lensActive: false,
+            activeAnomaly: null,
+            spottedCurrent: false,
+            statueX: 1950,
+            dialogueIdx: 0,
+            keys: { left: false, right: false, shift: false },
+            soundEnabled: true,
+            musicEnabled: true,
+            lastLandmarkIdx: -1,
+            lastDoorState: ''
+        };
+
+        // ==========================================
+        // 4. WEB AUDIO ENGINE (JAPANESE BGM + SPATIAL SFX)
+        // ==========================================
+        const AudioEngine = (() => {
+            let ctx = null;
+            let bgmTimer = null;
+            let stepTimer = 0;
+            let noteIdx = 0;
+
+            // Japanese Hirajoshi Pentatonic Scale frequencies (D4, Eb4, G4, A4, Bb4, D5, Eb5, G5)
+            const JP_SCALE = [293.66, 311.13, 392.00, 440.00, 466.16, 587.33, 622.25, 783.99];
+            const MELODY_SEQ = [0, 2, 3, 5, 3, 2, 1, 0, 2, 4, 5, 7, 5, 4, 3, 2];
+
+            function ensureCtx() {
+                if (!ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) ctx = new AudioCtx();
+                }
+                if (ctx && ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+                return ctx;
+            }
+
+            function playTone(freq, duration, type = 'sine', gainVal = 0.08, detune = 0) {
+                if (!state.soundEnabled && !state.musicEnabled) return;
+                const c = ensureCtx();
+                if (!c) return;
+                const now = c.currentTime;
+                const osc = c.createOscillator();
+                const gain = c.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (detune !== 0) osc.detune.setValueAtTime(detune, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                osc.connect(gain);
+                gain.connect(c.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.03);
+            }
+
+            function startBGM() {
+                if (bgmTimer) return;
+                bgmTimer = setInterval(() => {
+                    if (!state.started || state.paused || !state.musicEnabled) return;
+                    const c = ensureCtx();
+                    if (!c) return;
+
+                    let detune = 0;
+                    let freqMult = 1;
+                    if (state.activeAnomaly) {
+                        const dist = Math.abs(state.playerX - state.activeAnomaly.x);
+                        if (dist < 650) {
+                            const dread = 1 - dist / 650;
+                            detune = -dread * 85 + Math.sin(noteIdx * 1.7) * dread * 40;
+                            if (state.activeAnomaly.cat === 'ผีญี่ปุ่น' || state.activeAnomaly.cat === 'วัตถุ SCP') {
+                                freqMult = 0.5; // Drop octave for eerie horror atmosphere
+                            }
+                        }
+                    }
+
+                    const note = JP_SCALE[MELODY_SEQ[noteIdx % MELODY_SEQ.length]] * freqMult;
+                    playTone(note, 0.85, 'triangle', 0.045, detune);
+                    noteIdx++;
+                }, 620);
+            }
+
+            function playFootstep() {
+                if (!state.soundEnabled) return;
+                playTone(95 + Math.random() * 25, 0.07, 'triangle', 0.05);
+            }
+
+            function playClick() {
+                if (!state.soundEnabled) return;
+                playTone(520, 0.06, 'sine', 0.06);
+            }
+
+            function playLens(active) {
+                if (!state.soundEnabled) return;
+                playTone(active ? 680 : 340, 0.18, 'sine', 0.07);
+                setTimeout(() => playTone(active ? 920 : 260, 0.2, 'triangle', 0.05), 60);
+            }
+
+            function playDoor(success) {
+                if (!state.soundEnabled) return;
+                playTone(140, 0.25, 'sawtooth', 0.06);
+                setTimeout(() => {
+                    if (success) {
+                        playTone(523.25, 0.25, 'triangle', 0.08);
+                        setTimeout(() => playTone(659.25, 0.35, 'triangle', 0.08), 110);
+                    } else {
+                        playTone(130.81, 0.45, 'sawtooth', 0.09, -30);
+                    }
+                }, 120);
+            }
+
+            function playSpook() {
+                if (!state.soundEnabled) return;
+                playTone(110, 0.6, 'sawtooth', 0.07, -25);
+                playTone(116.54, 0.6, 'sine', 0.07, 25);
+            }
+
+            return { ensureCtx, startBGM, playFootstep, playClick, playLens, playDoor, playSpook };
+        })();
+
+        // ==========================================
+        // 5. DIALOGUE SYSTEM (BENCH MAN - MR. SATO)
+        // ==========================================
+        const NORMAL_DIALOGUES = [
+            { speaker: 'คุณซาโต้ (พนักงานออฟฟิศ)', mood: 'หาวหวอดๆ พิงกำแพง', text: 'เฮ้อ... รถไฟเที่ยวสุดท้ายหมดแล้วเหรอเนี่ย? เมื่อกี้หัวหน้าเพิ่งสั่งแก้สไลด์ตอนห้าทุ่มห้าสิบเก้า บอกว่า "ขอพรุ่งนี้เช้าแบบชิลๆ" ชิลกับผีสิครับ!' },
+            { speaker: 'คุณซาโต้ (พนักงานออฟฟิศ)', mood: 'จิบกาแฟกระป๋องเย็นชืด', text: 'น้องชายก็ติดอยู่ในทางออกที่ 8 เหมือนกันเหรอ? พี่เดินวนมา 40 รอบจนจำลายกระเบื้องได้ทุกแผ่นแล้ว ระวังป้ายไฟอนิเมะข้างหลังพี่ด้วยล่ะ บางทีตัวละครในรูปมันชอบแอบมอง...' },
+            { speaker: 'คุณซาโต้ (พนักงานออฟฟิศ)', mood: 'มองหน้าจอมือถือที่ไม่มีสัญญาณ', text: 'มือถือขึ้น "ไม่มีบริการ" ตั้งแต่ชั่วโมงที่แล้ว แต่แปลกนะ... แอปสั่งอาหารยังแจ้งเตือนว่าไรเดอร์กำลังมาส่งราเม็งที่ชานชาลาใต้ดิน...' },
+            { speaker: 'คุณซาโต้ (พนักงานออฟฟิศ)', mood: 'ยิ้มแห้งๆ', text: 'จำไว้นะน้อง ถ้าเห็นอะไรแปลกๆ แม้แต่นิดเดียว ให้รีบหันหลังกลับไปประตูซ้ายทันที อย่าไปทักทายพวกผีญี่ปุ่นเชียว พวกนั้นคุยด้วยยากกว่าลูกค้าพี่อีก!' }
+        ];
+
+        const ANOMALY_DIALOGUES = [
+            { speaker: 'คุณซาโต้ ???', mood: 'เสียงกระซิบเย็นยะเยือก', text: 'ฮิฮิ... น้องเห็น "เธอ" ที่ซ่อนอยู่ในทางเดินนี้หรือยัง? อย่าหันหลังกลับเลย... อยู่เป็นเพื่อนพี่ที่นี่ตลอดไปเถอะนะ...' },
+            { speaker: 'ซาโต้ (คอเอียง 90 องศา)', mood: 'ดวงตาเบิกโพลงไร้แวว', text: 'ทางออกที่ 8 ไม่มีอยู่จริงหรอก... ประตูขวาคือกับดัก... หรือว่าประตูซ้ายกันแน่นะ? ลองเปิดเลนส์มิติส่องดูสิ...' },
+            { speaker: 'เสียงจากความมืด', mood: 'คลื่นรบกวนดังซ่า', text: 'ข้างหลังคุณ... มีบางอย่างกำลังขยับเข้ามาใกล้ทุกวินาทีที่กะพริบตา...' }
+        ];
+
+        // ==========================================
+        // 6. DOM REFERENCES & UI HELPERS
+        // ==========================================
+        const gameFrame = document.getElementById('gameFrame');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const hudExitNum = document.getElementById('hudExitNum');
+        const progressDots = document.getElementById('progressDots');
+        const hudLoopCount = document.getElementById('hudLoopCount');
+        const codexBadge = document.getElementById('codexBadge');
+        const landmarkTitle = document.getElementById('landmarkTitle');
+        const landmarkDesc = document.getElementById('landmarkDesc');
+        const toastBanner = document.getElementById('toastBanner');
+        const btnTalkBench = document.getElementById('btnTalkBench');
+        const mapPlayerDot = document.getElementById('mapPlayerDot');
+
+        const btnLeft = document.getElementById('btnLeft');
+        const btnRight = document.getElementById('btnRight');
+        const btnLens = document.getElementById('btnLens');
+        const btnExitLeft = document.getElementById('btnExitLeft');
+        const btnExitRight = document.getElementById('btnExitRight');
+
+        const startOverlay = document.getElementById('startOverlay');
+        const winOverlay = document.getElementById('winOverlay');
+        const modalDialogue = document.getElementById('modalDialogue');
+        const modalManual = document.getElementById('modalManual');
+        const modalCodex = document.getElementById('modalCodex');
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            toastBanner.textContent = msg;
+            toastBanner.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastBanner.classList.add('hidden');
+            }, 3400);
+        }
+
+        function updateProgressUI() {
+            hudExitNum.textContent = state.exitLevel;
+            hudLoopCount.textContent = `ลูปที่ ${state.loopNumber}`;
+            codexBadge.textContent = `${discoveredSet.size}/1000`;
+
+            let dotsHtml = '';
+            for (let i = 0; i <= 8; i++) {
+                const active = i <= state.exitLevel;
+                dotsHtml += `<span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${active ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-slate-800'}"></span>`;
+            }
+            progressDots.innerHTML = dotsHtml;
+        }
+
+        function markAnomalyDiscovered(anom) {
+            if (!anom) return;
+            const isNew = !discoveredSet.has(anom.id);
+            discoveredSet.add(anom.id);
+            saveDiscovered();
+            updateProgressUI();
+            AudioEngine.playSpook();
+            if (isNew) {
+                showToast(`📖 บันทึกใหม่ [${anom.code}]: ${anom.name} — รีบกลับประตูซ้าย!`);
+            } else {
+                showToast(`⚠️ พบสิ่งผิดปกติ [${anom.code}]: ${anom.name} — กลับประตูซ้าย!`);
+            }
+        }
+
+        // ==========================================
+        // 7. LOOP SETUP & DOOR LOGIC
+        // ==========================================
+        function setupLoop(targetExit, spawnSide = 'fromLeft') {
+            state.exitLevel = targetExit;
+            state.spottedCurrent = false;
+            state.playerVx = 0;
+
+            if (spawnSide === 'fromLeft') {
+                state.playerX = LEFT_DOOR_X + 120;
+                state.facing = 1;
+            } else {
+                state.playerX = RIGHT_DOOR_X - 120;
+                state.facing = -1;
+            }
+
+            // Exit 0 is always normal so player learns the baseline environment
+            if (targetExit === 0) {
+                state.activeAnomaly = null;
+            } else {
+                const hasAnomaly = Math.random() < 0.68;
+                if (hasAnomaly) {
+                    // Prioritize undiscovered anomalies first
+                    const undiscovered = ANOMALIES.filter(a => !discoveredSet.has(a.id));
+                    const pool = undiscovered.length > 0 && Math.random() < 0.75 ? undiscovered : ANOMALIES;
+                    state.activeAnomaly = pool[Math.floor(Math.random() * pool.length)];
+                    if (state.activeAnomaly.id === 9) {
+                        state.statueX = 1950;
+                    }
+                } else {
+                    state.activeAnomaly = null;
+                }
+            }
+
+            state.lastLandmarkIdx = -1;
+            state.lastDoorState = '';
+            updateProgressUI();
+        }
+
+        function handleDoorExit(side) {
+            if (!state.started || state.paused || state.won) return;
+            resetMovementKeys();
+
+            if (side === 'left') {
+                if (Math.abs(state.playerX - LEFT_DOOR_X) > DOOR_INTERACT_DIST) return;
+                if (state.activeAnomaly !== null) {
+                    // Correct! Anomaly was present, turned back
+                    if (!discoveredSet.has(state.activeAnomaly.id)) {
+                        discoveredSet.add(state.activeAnomaly.id);
+                        saveDiscovered();
+                    }
+                    const nextLevel = state.exitLevel + 1;
+                    state.loopNumber++;
+                    if (nextLevel >= 8) {
+                        triggerWin();
+                    } else {
+                        AudioEngine.playDoor(true);
+                        setupLoop(nextLevel, 'fromLeft');
+                        showToast(`✅ ถูกต้อง! พบสิ่งผิดปกติจึงหันกลับ → เข้าสู่ทางออกที่ ${nextLevel}`);
+                    }
+                } else {
+                    // Wrong! Corridor was normal
+                    AudioEngine.playDoor(false);
+                    state.loopNumber++;
+                    setupLoop(0, 'fromLeft');
+                    showToast('❌ พลาด! ทางเดินเมื่อครู่ปกติดี — รีเซ็ตกลับทางออกที่ 0');
+                }
+            } else if (side === 'right') {
+                if (Math.abs(state.playerX - RIGHT_DOOR_X) > DOOR_INTERACT_DIST) return;
+                if (state.activeAnomaly === null) {
+                    // Correct! Corridor was normal, proceeded forward
+                    const nextLevel = state.exitLevel + 1;
+                    state.loopNumber++;
+                    if (nextLevel >= 8) {
+                        triggerWin();
+                    } else {
+                        AudioEngine.playDoor(true);
+                        setupLoop(nextLevel, 'fromLeft');
+                        showToast(`✅ ถูกต้อง! ทางเดินปกติดี → เข้าสู่ทางออกที่ ${nextLevel}`);
+                    }
+                } else {
+                    // Wrong! Missed an anomaly
+                    const missed = state.activeAnomaly;
+                    AudioEngine.playDoor(false);
+                    state.loopNumber++;
+                    setupLoop(0, 'fromLeft');
+                    showToast(`❌ พลาด! คุณเดินผ่าน [${missed.name}] — รีเซ็ตกลับทางออกที่ 0`);
+                }
+            }
+        }
+
+        function triggerWin() {
+            state.won = true;
+            state.exitLevel = 8;
+            updateProgressUI();
+            AudioEngine.playDoor(true);
+            document.getElementById('winStats').innerHTML = `
+                <div>จำนวนลูปที่ใช้ทั้งหมด: <b class="text-amber-300">${state.loopNumber} ลูป</b></div>
+                <div>สมุดบันทึกสิ่งผิดปกติที่ค้นพบ: <b class="text-cyan-300">${discoveredSet.size} / 1,000 รายการ</b></div>
+            `;
+            winOverlay.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 8. CANVAS RENDERING (SHADOWS + JAPANESE ANIME ART)
+        // ==========================================
+        let viewW = 800;
+        let viewH = 540;
+        let renderScale = 1;
+
+        function drawCorridorBackground(camX) {
+            // Ceiling & Floor Base
+            const wallGrad = ctx.createLinearGradient(0, CEILING_Y, 0, FLOOR_Y);
+            wallGrad.addColorStop(0, '#161e29');
+            wallGrad.addColorStop(0.5, '#1f2937');
+            wallGrad.addColorStop(1, '#111827');
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(0, CEILING_Y, CORRIDOR_WIDTH, FLOOR_Y - CEILING_Y);
+
+            // Tile Grid Lines
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = 1;
+            const startTileX = Math.floor(camX / 45) * 45;
+            const endTileX = camX + viewW / renderScale + 90;
+            for (let x = startTileX; x < endTileX; x += 45) {
+                ctx.beginPath();
+                ctx.moveTo(x, CEILING_Y);
+                ctx.lineTo(x, FLOOR_Y);
+                ctx.stroke();
+            }
+            for (let y = CEILING_Y + 35; y < FLOOR_Y; y += 35) {
+                ctx.beginPath();
+                ctx.moveTo(startTileX, y);
+                ctx.lineTo(endTileX, y);
+                ctx.stroke();
+            }
+
+            // Yellow Tactile Warning Strip & Metallic Skirting
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, FLOOR_Y - 14, CORRIDOR_WIDTH, 14);
+
+            // Polished Reflective Floor
+            const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, VIRTUAL_HEIGHT);
+            floorGrad.addColorStop(0, '#0f172a');
+            floorGrad.addColorStop(0.35, '#1e293b');
+            floorGrad.addColorStop(1, '#090d16');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, FLOOR_Y, CORRIDOR_WIDTH, VIRTUAL_HEIGHT - FLOOR_Y);
+
+            // Yellow Tactile Line on Floor
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.45)';
+            ctx.fillRect(140, FLOOR_Y + 26, CORRIDOR_WIDTH - 280, 7);
+
+            // Ceiling Slab
+            ctx.fillStyle = '#090d14';
+            ctx.fillRect(0, 0, CORRIDOR_WIDTH, CEILING_Y);
+
+            // Concrete Pillars + Ambient Occlusion
+            for (let px = 380; px < CORRIDOR_WIDTH - 250; px += 460) {
+                // Pillar drop shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.fillRect(px + 34, CEILING_Y, 16, FLOOR_Y - CEILING_Y);
+
+                const pilGrad = ctx.createLinearGradient(px, 0, px + 36, 0);
+                pilGrad.addColorStop(0, '#1e293b');
+                pilGrad.addColorStop(0.5, '#334155');
+                pilGrad.addColorStop(1, '#0f172a');
+                ctx.fillStyle = pilGrad;
+                ctx.fillRect(px, CEILING_Y, 36, FLOOR_Y - CEILING_Y);
+            }
+
+            // Overhead Fluorescent Lights + Volumetric Light Cones + Floor Reflections
+            const isBloodLight = state.activeAnomaly && (state.activeAnomaly.id === 24 || state.activeAnomaly.visual === 'blood_light');
+            const flicker = isBloodLight && Math.sin(performance.now() * 0.03) > 0.6 ? 0.35 : 1;
+
+            for (let lx = 260; lx < CORRIDOR_WIDTH - 150; lx += 380) {
+                // Fixture housing
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(lx - 48, CEILING_Y - 4, 96, 8);
+
+                // Bulb glow
+                ctx.fillStyle = isBloodLight ? `rgba(239, 68, 68, ${0.9 * flicker})` : 'rgba(224, 242, 254, 0.95)';
+                ctx.fillRect(lx - 42, CEILING_Y + 2, 84, 5);
+
+                // Volumetric light cone
+                const coneGrad = ctx.createRadialGradient(lx, CEILING_Y + 10, 10, lx, FLOOR_Y - 40, 260);
+                if (isBloodLight) {
+                    coneGrad.addColorStop(0, `rgba(220, 38, 38, ${0.26 * flicker})`);
+                    coneGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                } else {
+                    coneGrad.addColorStop(0, 'rgba(186, 230, 253, 0.16)');
+                    coneGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+                }
+                ctx.fillStyle = coneGrad;
+                ctx.beginPath();
+                ctx.moveTo(lx - 44, CEILING_Y + 6);
+                ctx.lineTo(lx + 44, CEILING_Y + 6);
+                ctx.lineTo(lx + 210, FLOOR_Y);
+                ctx.lineTo(lx - 210, FLOOR_Y);
+                ctx.closePath();
+                ctx.fill();
+
+                // Floor specular reflection
+                ctx.fillStyle = isBloodLight ? `rgba(239, 68, 68, ${0.14 * flicker})` : 'rgba(186, 230, 253, 0.09)';
+                ctx.beginPath();
+                ctx.ellipse(lx, FLOOR_Y + 34, 70, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawDoors() {
+            // Left Door (Turn Back)
+            const nearLeft = Math.abs(state.playerX - LEFT_DOOR_X) <= DOOR_INTERACT_DIST;
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(LEFT_DOOR_X - 44, FLOOR_Y - 175, 96, 175);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(LEFT_DOOR_X - 40, FLOOR_Y - 170, 80, 170);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(LEFT_DOOR_X - 32, FLOOR_Y - 160, 64, 158);
+            // Door window
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(LEFT_DOOR_X - 16, FLOOR_Y - 140, 32, 46);
+            // Sign above left door
+            ctx.fillStyle = nearLeft ? '#f59e0b' : '#92400e';
+            ctx.fillRect(LEFT_DOOR_X - 52, FLOOR_Y - 208, 104, 26);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 12px "Noto Sans Thai", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('↩️ หันหลังกลับ', LEFT_DOOR_X, FLOOR_Y - 191);
+
+            // Floor proximity ring
+            ctx.strokeStyle = nearLeft ? '#fbbf24' : 'rgba(251, 191, 36, 0.3)';
+            ctx.lineWidth = nearLeft ? 3 : 1.5;
+            ctx.beginPath();
+            ctx.ellipse(LEFT_DOOR_X, FLOOR_Y + 12, 65, 14, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Right Door (Proceed)
+            const nearRight = Math.abs(state.playerX - RIGHT_DOOR_X) <= DOOR_INTERACT_DIST;
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(RIGHT_DOOR_X - 44, FLOOR_Y - 175, 96, 175);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(RIGHT_DOOR_X - 40, FLOOR_Y - 170, 80, 170);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(RIGHT_DOOR_X - 32, FLOOR_Y - 160, 64, 158);
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(RIGHT_DOOR_X - 16, FLOOR_Y - 140, 32, 46);
+            // Sign above right door
+            ctx.fillStyle = nearRight ? '#10b981' : '#065f46';
+            ctx.fillRect(RIGHT_DOOR_X - 52, FLOOR_Y - 208, 104, 26);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('🚪 ไปต่อ →', RIGHT_DOOR_X, FLOOR_Y - 191);
+
+            ctx.strokeStyle = nearRight ? '#34d399' : 'rgba(52, 211, 153, 0.3)';
+            ctx.lineWidth = nearRight ? 3 : 1.5;
+            ctx.beginPath();
+            ctx.ellipse(RIGHT_DOOR_X, FLOOR_Y + 12, 65, 14, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        function drawSignsAndAnimePosters() {
+            const anomId = state.activeAnomaly ? state.activeAnomaly.id : -1;
+
+            // 1. Overhead Yellow Exit Sign & Rules Board (X = 520)
+            const isLieSign = anomId === 13;
+            const isBloodRules = anomId === 14;
+
+            // Hangers
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(465, CEILING_Y, 4, 34);
+            ctx.fillRect(575, CEILING_Y, 4, 34);
+
+            // Exit Sign Box
+            ctx.fillStyle = isLieSign ? '#7f1d1d' : '#eab308';
+            ctx.fillRect(445, CEILING_Y + 34, 150, 48);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(445, CEILING_Y + 34, 150, 48);
+
+            ctx.fillStyle = isLieSign ? '#fecaca' : '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 14px "Noto Sans Thai", sans-serif';
+            ctx.fillText(isLieSign ? 'ทางออก 666' : `ทางออก ${state.exitLevel}`, 520, CEILING_Y + 54);
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillText(isLieSign ? '← NO ESCAPE' : `EXIT ${state.exitLevel}   →`, 520, CEILING_Y + 73);
+
+            // Station Rules Sign
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(454, 184, 142, 122);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(448, 178, 142, 122);
+            ctx.fillStyle = isBloodRules ? '#991b1b' : '#eab308';
+            ctx.fillRect(448, 178, 142, 24);
+            ctx.fillStyle = isBloodRules ? '#fff' : '#0f172a';
+            ctx.font = 'bold 11px "Noto Sans Thai", sans-serif';
+            ctx.fillText('กฎของทางออกที่ 8', 519, 194);
+
+            ctx.textAlign = 'left';
+            if (isBloodRules) {
+                ctx.fillStyle = '#dc2626';
+                ctx.font = 'bold 11px "Noto Sans Thai", sans-serif';
+                ctx.fillText('• อย่าหันหลังกลับ', 456, 222);
+                ctx.fillText('• มันอยู่ข้างหลังคุณ', 456, 244);
+                ctx.fillText('• ตายสถานเดียว', 456, 266);
+            } else {
+                ctx.fillStyle = '#1e293b';
+                ctx.font = 'bold 10px "Noto Sans Thai", sans-serif';
+                ctx.fillText('• ปกติดี → เดินไปขวา', 456, 222);
+                ctx.fillText('• ผิดปกติ → กลับทางซ้าย', 456, 244);
+                ctx.fillText('• ใช้เลนส์ตรวจจับมิติ', 456, 266);
+                ctx.fillStyle = '#64748b';
+                ctx.fillText('PROTOCOL-08', 456, 288);
+            }
+
+            // 2. Japanese Anime Poster 1: Station Girl (X = 960)
+            const isHorrorPoster = anomId === 15;
+            const isLongNeck = anomId === 3;
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(916, 176, 98, 138);
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(910, 170, 98, 138);
+
+            // Poster sky background
+            const p1Grad = ctx.createLinearGradient(0, 175, 0, 303);
+            p1Grad.addColorStop(0, isHorrorPoster ? '#450a0a' : '#38bdf8');
+            p1Grad.addColorStop(1, isHorrorPoster ? '#090d16' : '#bae6fd');
+            ctx.fillStyle = p1Grad;
+            ctx.fillRect(915, 175, 88, 128);
+
+            // Anime Station Attendant Character
+            ctx.fillStyle = '#1e3a8a'; // Uniform
+            ctx.beginPath();
+            ctx.moveTo(935, 303);
+            ctx.lineTo(943, 255);
+            ctx.lineTo(975, 255);
+            ctx.lineTo(983, 303);
+            ctx.fill();
+
+            // Hair & Face (or Rokurokubi long neck)
+            const headY = isLongNeck ? 145 : 232;
+            if (isLongNeck) {
+                ctx.strokeStyle = '#fed7aa';
+                ctx.lineWidth = 9;
+                ctx.beginPath();
+                ctx.moveTo(959, 255);
+                ctx.bezierCurveTo(990, 210, 930, 180, 959, headY);
+                ctx.stroke();
+            }
+            // Hair back
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(959, headY, 21, 0, Math.PI * 2);
+            ctx.fill();
+            // Face
+            ctx.fillStyle = isHorrorPoster ? '#cbd5e1' : '#ffedd5';
+            ctx.beginPath();
+            ctx.arc(959, headY + 3, 15, 0, Math.PI * 2);
+            ctx.fill();
+            // Station Hat
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(943, headY - 16, 32, 8);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(946, headY - 10, 26, 3);
+            // Anime Eyes
+            ctx.fillStyle = isHorrorPoster ? '#ef4444' : '#0284c7';
+            ctx.fillRect(951, headY + 1, 5, 6);
+            ctx.fillRect(963, headY + 1, 5, 6);
+            // Japanese Text on Poster
+            ctx.fillStyle = isHorrorPoster ? '#ef4444' : '#0f172a';
+            ctx.font = 'bold 11px "Noto Serif JP", serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(isHorrorPoster ? '逃ゲラレナイ' : '駅マナー', 959, 192);
+
+            // 3. Large Japanese Anime Lightbox Ad: STARLIGHT METRO (X = 1520)
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+            ctx.fillRect(1385, 130, 270, 155);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(1395, 140, 250, 135);
+
+            // Twilight Anime Sky Gradient
+            const lbGrad = ctx.createLinearGradient(1395, 140, 1645, 275);
+            lbGrad.addColorStop(0, '#1e1b4b');
+            lbGrad.addColorStop(0.5, '#701a75');
+            lbGrad.addColorStop(1, '#db2777');
+            ctx.fillStyle = lbGrad;
+            ctx.fillRect(1400, 145, 240, 125);
+
+            // Anime Heroine Silhouette & Sakura Hair on Right side of Lightbox
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath();
+            ctx.arc(1585, 200, 26, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffe4e6';
+            ctx.beginPath();
+            ctx.arc(1582, 203, 17, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#be185d';
+            ctx.fillRect(1574, 201, 5, 6);
+            ctx.fillStyle = '#312e81';
+            ctx.beginPath();
+            ctx.moveTo(1560, 270);
+            ctx.lineTo(1570, 224);
+            ctx.lineTo(1602, 224);
+            ctx.lineTo(1612, 270);
+            ctx.fill();
+
+            // Sakura Petals floating in Lightbox
+            ctx.fillStyle = '#fbcfe8';
+            for (let s = 0; s < 8; s++) {
+                const sx = 1420 + ((s * 37 + performance.now() * 0.02) % 200);
+                const sy = 155 + ((s * 23 + Math.sin(performance.now() * 0.003 + s) * 15) % 100);
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, 4, 2, 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Lightbox Japanese Title
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#fff';
+            ctx.font = '900 18px "Noto Serif JP", serif';
+            ctx.fillText('星屑の駅', 1416, 192);
+            ctx.fillStyle = '#fbcfe8';
+            ctx.font = 'bold 10px Inter, sans-serif';
+            ctx.fillText('STARLIGHT METRO — 劇場版アニメ', 1416, 212);
+            ctx.fillStyle = '#fde047';
+            ctx.fillText('今夜、最終電車で会いましょう。', 1416, 232);
+
+            // Lightbox Floor Reflection
+            ctx.fillStyle = 'rgba(236, 72, 153, 0.12)';
+            ctx.beginPath();
+            ctx.ellipse(1520, FLOOR_Y + 38, 125, 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 4. Japanese Anime Poster 2: Crescent Moon Memories (X = 2050)
+            const isBigPoster = anomId === 17;
+            const isWatchingEyes = anomId === 16;
+            const pw = isBigPoster ? 165 : 96;
+            const ph = isBigPoster ? 235 : 136;
+            const px = 2050 - pw / 2;
+            const py = isBigPoster ? 95 : 170;
+
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(px + 6, py + 6, pw, ph);
+            ctx.fillStyle = '#1e1b4b';
+            ctx.fillRect(px, py, pw, ph);
+            ctx.strokeStyle = '#818cf8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px, py, pw, ph);
+
+            // Crescent Moon
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px + pw * 0.35, py + ph * 0.3, pw * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.arc(px + pw * 0.42, py + ph * 0.27, pw * 0.14, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Anime Girl in Moonlight
+            const gx = px + pw * 0.62;
+            const gy = py + ph * 0.56;
+            ctx.fillStyle = '#c7d2fe';
+            ctx.beginPath();
+            ctx.arc(gx, gy, pw * 0.17, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(gx - 2, gy + 2, pw * 0.12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Eyes (Normal vs Watching Player)
+            const eyeShift = isWatchingEyes ? Math.max(-4, Math.min(4, (state.playerX - 2050) * 0.02)) : -2;
+            ctx.fillStyle = isWatchingEyes ? '#ef4444' : '#312e81';
+            ctx.fillRect(gx - 6 + eyeShift, gy, 3.5, 4.5);
+            ctx.fillRect(gx + 2 + eyeShift, gy, 3.5, 4.5);
+
+            ctx.fillStyle = '#e0e7ff';
+            ctx.font = 'bold 11px "Noto Serif JP", serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('月夜の記憶', px + pw / 2, py + ph - 12);
+        }
+
+        function drawBenchAndVendingMachine() {
+            const anomId = state.activeAnomaly ? state.activeAnomaly.id : -1;
+
+            // Subway Bench at X = 1520
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(1458, FLOOR_Y - 38, 128, 38);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(1465, FLOOR_Y - 35, 10, 35);
+            ctx.fillRect(1565, FLOOR_Y - 35, 10, 35);
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(1455, FLOOR_Y - 42, 130, 10);
+
+            // Mr. Sato (Sitting on Bench, or on Ceiling if Anomaly #8)
+            if (anomId === 8) {
+                // Hanging upside down on ceiling!
+                ctx.save();
+                ctx.translate(1520, CEILING_Y + 45);
+                ctx.scale(1, -1);
+                drawOfficeWorker(0, 0, true);
+                ctx.restore();
+            } else {
+                drawOfficeWorker(1520, FLOOR_Y - 42, false);
+            }
+
+            // Japanese Sakura Vending Machine (X = 2430)
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(2392, FLOOR_Y - 148, 84, 148);
+            ctx.fillStyle = '#be185d';
+            ctx.fillRect(2385, FLOOR_Y - 152, 82, 152);
+            // Display window
+            ctx.fillStyle = '#fce7f3';
+            ctx.fillRect(2393, FLOOR_Y - 138, 66, 74);
+            // Drink cans rows
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 4; c++) {
+                    ctx.fillStyle = c % 2 === 0 ? '#f43f5e' : '#38bdf8';
+                    ctx.fillRect(2399 + c * 15, FLOOR_Y - 130 + r * 22, 9, 14);
+                }
+            }
+            // Anomaly #6: Ghost child face pressed inside vending machine glass
+            if (anomId === 6) {
+                ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
+                ctx.beginPath();
+                ctx.arc(2426, FLOOR_Y - 102, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(2419, FLOOR_Y - 104, 4, 0, Math.PI * 2);
+                ctx.arc(2433, FLOOR_Y - 104, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(2414, FLOOR_Y - 85, 24, 6);
+            }
+
+            ctx.fillStyle = '#fbcfe8';
+            ctx.font = 'bold 9px "Noto Serif JP", serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🌸 さくらドリンク ¥130', 2426, FLOOR_Y - 52);
+            // Dispenser slot
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(2395, FLOOR_Y - 36, 62, 20);
+
+            // STAFF ONLY Door (X = 2560)
+            const hanakoOpen = anomId === 4;
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(2525, FLOOR_Y - 160, 70, 160);
+            if (hanakoOpen) {
+                // Dark ajar gap with Hanako-san peeking out
+                ctx.fillStyle = '#05070a';
+                ctx.fillRect(2530, FLOOR_Y - 155, 34, 155);
+                // Hanako-san bob hair & red dress
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(2546, FLOOR_Y - 82, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.arc(2545, FLOOR_Y - 80, 9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(2548, FLOOR_Y - 82, 3, 3);
+                ctx.fillStyle = '#b91c1c';
+                ctx.fillRect(2538, FLOOR_Y - 70, 16, 42);
+            } else {
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(2530, FLOOR_Y - 155, 60, 155);
+            }
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(2536, FLOOR_Y - 122, 48, 16);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 8px Inter, sans-serif';
+            ctx.fillText('STAFF ONLY', 2560, FLOOR_Y - 111);
+
+            // Digital Clock & Water Drip (X = 2880)
+            const isReverseTime = anomId === 21 || anomId === 22 || (state.activeAnomaly && state.activeAnomaly.visual === 'reverse_drip');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(2840, 145, 80, 32);
+            ctx.strokeStyle = '#334155';
+            ctx.strokeRect(2840, 145, 80, 32);
+
+            const t = performance.now() / 1000;
+            const sec = isReverseTime ? (59 - (Math.floor(t * 9) % 60)) : (Math.floor(t) % 60);
+            ctx.fillStyle = isReverseTime ? '#ef4444' : '#38bdf8';
+            ctx.font = 'bold 14px monospace';
+            ctx.fillText(`23:59:${String(sec).padStart(2, '0')}`, 2880, 166);
+
+            // Water Puddle & Falling/Rising Drop
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(2880, FLOOR_Y + 6, 26, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const dropProg = (t * 0.8) % 1;
+            const dropY = isReverseTime
+                ? (FLOOR_Y - dropProg * (FLOOR_Y - CEILING_Y))
+                : (CEILING_Y + dropProg * (FLOOR_Y - CEILING_Y));
+            ctx.fillStyle = '#7dd3fc';
+            ctx.beginPath();
+            ctx.arc(2880, dropY, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawOfficeWorker(x, y, creepy) {
+            // Suit torso
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(x - 14, y - 48, 28, 36);
+            // White shirt & tie
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(x - 5, y - 48);
+            ctx.lineTo(x + 5, y - 48);
+            ctx.lineTo(x, y - 30);
+            ctx.fill();
+            // Legs sitting
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(x - 12, y - 14, 10, 26);
+            ctx.fillRect(x + 2, y - 14, 10, 26);
+            // Head
+            ctx.fillStyle = creepy ? '#cbd5e1' : '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(x, y - 58, 12, 0, Math.PI * 2);
+            ctx.fill();
+            // Hair
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath();
+            ctx.arc(x, y - 61, 12, Math.PI, Math.PI * 2);
+            ctx.fill();
+            if (creepy) {
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(x - 5, y - 59, 3, 3);
+                ctx.fillRect(x + 2, y - 59, 3, 3);
+            }
+        }
+
+        function drawActiveAnomalies() {
+            const anom = state.activeAnomaly;
+            if (!anom) return;
+            if (anom.lensOnly && !state.lensActive) return;
+
+            const t = performance.now() / 1000;
+
+            // 1. Kuchisake-onna (Slit-Mouthed Woman)
+            if (anom.id === 1) {
+                const gx = anom.x;
+                ctx.fillStyle = '#be123c'; // Red coat
+                ctx.fillRect(gx - 15, FLOOR_Y - 115, 30, 95);
+                ctx.fillStyle = '#090d16'; // Long black hair
+                ctx.fillRect(gx - 16, FLOOR_Y - 142, 32, 48);
+                ctx.fillStyle = '#f1f5f9'; // Pale face & surgical mask
+                ctx.beginPath();
+                ctx.arc(gx, FLOOR_Y - 126, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(gx - 9, FLOOR_Y - 125, 18, 10);
+                // Scissors glint
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(gx - 18, FLOOR_Y - 72);
+                ctx.lineTo(gx - 34, FLOOR_Y - 84);
+                ctx.moveTo(gx - 18, FLOOR_Y - 72);
+                ctx.lineTo(gx - 34, FLOOR_Y - 62);
+                ctx.stroke();
+            }
+
+            // 2. Sadako crawling out of Anime Lightbox
+            if (anom.id === 2) {
+                const gx = 1520 + Math.sin(t * 3) * 8;
+                const gy = 275 + Math.abs(Math.sin(t * 2)) * 35;
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.ellipse(gx, gy, 28, 12, 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#05070a';
+                ctx.beginPath();
+                ctx.arc(gx - 16, gy + 4, 14, 0, Math.PI * 2);
+                ctx.fill();
+                // Pale reaching hands
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(gx - 10, gy + 8);
+                ctx.lineTo(gx - 28, gy + 26);
+                ctx.stroke();
+            }
+
+            // 5. Teke-Teke crawling upper torso
+            if (anom.id === 5) {
+                const gx = anom.x + Math.sin(t * 4) * 35;
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(gx - 22, FLOOR_Y - 22, 36, 18);
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(gx - 24, FLOOR_Y - 16, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(gx - 30, FLOOR_Y - 18, 3, 3);
+            }
+
+            // 7. White Kimono Ghost in Dimension Lens
+            if (anom.id === 7 || anom.visual === 'ghost_spirit' || anom.visual === 'ghost_lens') {
+                const gx = anom.x;
+                const hover = Math.sin(t * 2.5) * 8;
+                ctx.save();
+                ctx.globalAlpha = anom.lensOnly ? 0.85 : 0.65;
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(gx - 18, FLOOR_Y - 10 + hover);
+                ctx.lineTo(gx - 10, FLOOR_Y - 115 + hover);
+                ctx.lineTo(gx + 10, FLOOR_Y - 115 + hover);
+                ctx.lineTo(gx + 18, FLOOR_Y - 10 + hover);
+                ctx.fill();
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(gx, FLOOR_Y - 126 + hover, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 9. SCP-173-JP Concrete Statue
+            if (anom.id === 9) {
+                const sx = state.statueX;
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(sx - 16, FLOOR_Y - 115, 32, 115);
+                ctx.beginPath();
+                ctx.arc(sx, FLOOR_Y - 128, 17, 0, Math.PI * 2);
+                ctx.fill();
+                // Painted creepy face
+                ctx.fillStyle = '#16a34a';
+                ctx.beginPath();
+                ctx.arc(sx - 6, FLOOR_Y - 131, 3.5, 0, Math.PI * 2);
+                ctx.arc(sx + 6, FLOOR_Y - 131, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#dc2626';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(sx, FLOOR_Y - 122, 6, 0, Math.PI);
+                ctx.stroke();
+            }
+
+            // 10. SCP-096-JP Tall Crying Figure
+            if (anom.id === 10) {
+                const gx = anom.x;
+                const sob = Math.sin(t * 14) * 2;
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(gx - 9, FLOOR_Y - 145, 18, 145);
+                ctx.beginPath();
+                ctx.arc(gx + sob, FLOOR_Y - 156, 13, 0, Math.PI * 2);
+                ctx.fill();
+                // Hands covering face
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(gx - 11 + sob, FLOOR_Y - 162, 22, 14);
+            }
+
+            // 11. SCP-087-JP Face in the Dark
+            if (anom.id === 11) {
+                const gx = anom.x;
+                ctx.fillStyle = 'rgba(0,0,0,0.85)';
+                ctx.beginPath();
+                ctx.arc(gx, FLOOR_Y - 95, 36, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath();
+                ctx.ellipse(gx, FLOOR_Y - 95, 15, 20, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#05070a';
+                ctx.beginPath();
+                ctx.arc(gx - 6, FLOOR_Y - 98, 4, 0, Math.PI * 2);
+                ctx.arc(gx + 6, FLOOR_Y - 98, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 12 & Procedural SCP Corrosive Stain
+            if (anom.id === 12 || anom.visual === 'scp_stain') {
+                const gx = anom.x;
+                ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+                ctx.beginPath();
+                ctx.arc(gx, FLOOR_Y - 85, 38, 0, Math.PI * 2);
+                ctx.arc(gx + 24, FLOOR_Y - 65, 25, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 18. ECHOPLEX Shadow Doppelganger
+            if (anom.id === 18) {
+                const mirrorX = CORRIDOR_WIDTH - state.playerX;
+                drawPlayerCharacter(mirrorX, FLOOR_Y, -state.facing, true);
+            }
+
+            // 19 & Procedural Dimensional Rift
+            if (anom.id === 19 || anom.visual === 'dim_rift') {
+                const gx = anom.x;
+                ctx.strokeStyle = '#c084fc';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(gx, FLOOR_Y - 150);
+                ctx.lineTo(gx - 14, FLOOR_Y - 100);
+                ctx.lineTo(gx + 16, FLOOR_Y - 55);
+                ctx.lineTo(gx - 6, FLOOR_Y - 15);
+                ctx.stroke();
+            }
+
+            // 20. Bottomless Abyss in Floor
+            if (anom.id === 20) {
+                const gx = anom.x;
+                ctx.fillStyle = '#020408';
+                ctx.beginPath();
+                ctx.ellipse(gx, FLOOR_Y + 24, 95, 22, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // 23. Rewinding Coffee Cup
+            if (anom.id === 23) {
+                const gx = anom.x;
+                const phase = Math.abs(Math.sin(t * 2.5));
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(gx - 5 - phase * 12, FLOOR_Y - 10 - phase * 18, 6, 8);
+                ctx.fillRect(gx + 2 + phase * 10, FLOOR_Y - 8 - phase * 12, 6, 8);
+            }
+        }
+
+        function drawPlayerCharacter(x, y, facing, isShadow = false) {
+            const bob = Math.abs(Math.sin(state.walkPhase)) * 4;
+            const legSwing = Math.sin(state.walkPhase) * 11;
+
+            // Ground Shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(x, y + 4, 22, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Legs
+            ctx.strokeStyle = isShadow ? '#020617' : '#1e293b';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x - 4, y - 42 - bob);
+            ctx.lineTo(x - 4 - legSwing, y - 4);
+            ctx.moveTo(x + 4, y - 42 - bob);
+            ctx.lineTo(x + 4 + legSwing, y - 4);
+            ctx.stroke();
+
+            // Coat / Jacket
+            ctx.fillStyle = isShadow ? '#090d16' : '#0f172a';
+            ctx.fillRect(x - 14, y - 92 - bob, 28, 52);
+
+            // Cyan Collar / Scarf accent
+            ctx.fillStyle = isShadow ? '#dc2626' : '#22d3ee';
+            ctx.fillRect(x - 12, y - 92 - bob, 24, 6);
+
+            // Head
+            ctx.fillStyle = isShadow ? '#090d16' : '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(x, y - 106 - bob, 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cap
+            ctx.fillStyle = isShadow ? '#020617' : '#1e293b';
+            ctx.beginPath();
+            ctx.arc(x, y - 109 - bob, 13, Math.PI, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(facing === 1 ? x : x - 18, y - 111 - bob, 18, 4);
+
+            // Dimension Lens Scanner Glow in Hand
+            if (!isShadow && state.lensActive) {
+                const lx = x + facing * 18;
+                const ly = y - 66 - bob;
+                const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 26);
+                glow.addColorStop(0, 'rgba(34, 211, 238, 0.95)');
+                glow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawDimensionLensOverlay() {
+            if (!state.lensActive) return;
+
+            // Cyan AR Tint
+            ctx.fillStyle = 'rgba(8, 145, 178, 0.14)';
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // AR Grid Lines
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.16)';
+            ctx.lineWidth = 1;
+            for (let gx = 0; gx < viewW; gx += 48) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, viewH);
+                ctx.stroke();
+            }
+            for (let gy = 0; gy < viewH; gy += 48) {
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(viewW, gy);
+                ctx.stroke();
+            }
+
+            // AR Scanner Box over Nearest Landmark
+            let nearest = LANDMARKS[0];
+            let bestDist = Infinity;
+            for (const lm of LANDMARKS) {
+                const d = Math.abs(state.playerX - lm.x);
+                if (d < bestDist) {
+                    bestDist = d;
+                    nearest = lm;
+                }
+            }
+            if (nearest && bestDist < 380) {
+                const sx = (nearest.x - state.cameraX) * renderScale;
+                const sy = 125 * renderScale;
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(sx - 95, sy - 22, 190, 34);
+                ctx.fillStyle = 'rgba(8, 51, 68, 0.85)';
+                ctx.fillRect(sx - 95, sy - 22, 190, 34);
+                ctx.fillStyle = '#67e8f9';
+                ctx.font = 'bold 11px "Noto Sans Thai", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`[AR SCAN] ${nearest.title}`, sx, sy - 1);
+            }
+        }
+
+        // ==========================================
+        // 9. MAIN UPDATE & RENDER LOOP
+        // ==========================================
+        let lastTime = 0;
+        let stepAccum = 0;
+        let rafId = null;
+
+        function update(dt) {
+            if (!state.started || state.paused || state.won) return;
+
+            // Movement velocity with crisp braking
+            const speed = state.keys.shift ? 410 : 265;
+            let targetVx = 0;
+            if (state.keys.left) {
+                targetVx = -speed;
+                state.facing = -1;
+            } else if (state.keys.right) {
+                targetVx = speed;
+                state.facing = 1;
+            }
+
+            if (targetVx !== 0) {
+                state.playerVx += (targetVx - state.playerVx) * Math.min(1, dt * 18);
+            } else {
+                // Fast stop so character doesn't slide endlessly
+                state.playerVx *= Math.pow(0.0005, dt);
+                if (Math.abs(state.playerVx) < 4) state.playerVx = 0;
+            }
+
+            state.playerX += state.playerVx * dt;
+            state.playerX = Math.max(115, Math.min(CORRIDOR_WIDTH - 115, state.playerX));
+
+            if (Math.abs(state.playerVx) > 15) {
+                state.walkPhase += dt * 11;
+                stepAccum += dt * Math.abs(state.playerVx);
+                if (stepAccum > 95) {
+                    stepAccum = 0;
+                    AudioEngine.playFootstep();
+                }
+            } else {
+                state.walkPhase = 0;
+            }
+
+            // SCP-173-JP moves closer when player looks away!
+            if (state.activeAnomaly && state.activeAnomaly.id === 9) {
+                const playerLookingAtStatue =
+                    (state.statueX > state.playerX && state.facing === 1) ||
+                    (state.statueX < state.playerX && state.facing === -1);
+                if (!playerLookingAtStatue) {
+                    const dir = state.playerX > state.statueX ? 1 : -1;
+                    state.statueX += dir * 185 * dt;
+                    if (Math.abs(state.playerX - state.statueX) < 45) {
+                        AudioEngine.playDoor(false);
+                        state.loopNumber++;
+                        setupLoop(0, 'fromLeft');
+                        showToast('💀 คุณละสายตาจาก SCP-173-JP! ถูกรีเซ็ตกลับทางออกที่ 0');
+                        return;
+                    }
+                }
+            }
+
+            // Auto-discover anomaly when player gets close & it is visible
+            if (state.activeAnomaly && !state.spottedCurrent) {
+                const anom = state.activeAnomaly;
+                const checkX = anom.id === 9 ? state.statueX : anom.x;
+                const dist = Math.abs(state.playerX - checkX);
+                const visibleNow = !anom.lensOnly || state.lensActive;
+                if (dist < 175 && visibleNow) {
+                    state.spottedCurrent = true;
+                    markAnomalyDiscovered(anom);
+                }
+            }
+
+            // Camera follow
+            const visibleW = viewW / renderScale;
+            const targetCamX = Math.max(0, Math.min(CORRIDOR_WIDTH - visibleW, state.playerX - visibleW * 0.45));
+            state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 10);
+
+            // Update Mini Map Dot
+            const pct = ((state.playerX - 115) / (CORRIDOR_WIDTH - 230)) * 100;
+            mapPlayerDot.style.left = `${Math.max(2, Math.min(98, pct))}%`;
+
+            // Update Nearest Landmark Card
+            let closestIdx = 0;
+            let closestDist = Infinity;
+            for (let i = 0; i < LANDMARKS.length; i++) {
+                const d = Math.abs(state.playerX - LANDMARKS[i].x);
+                if (d < closestDist) {
+                    closestDist = d;
+                    closestIdx = i;
+                }
+            }
+            if (closestIdx !== state.lastLandmarkIdx) {
+                state.lastLandmarkIdx = closestIdx;
+                landmarkTitle.textContent = LANDMARKS[closestIdx].title;
+                landmarkDesc.textContent = LANDMARKS[closestIdx].desc;
+            }
+
+            // Show/Hide Bench Talk Button
+            const nearBench = Math.abs(state.playerX - 1520) < 150;
+            btnTalkBench.classList.toggle('hidden', !nearBench);
+
+            // Update Door Buttons Enable/Disable State
+            const nearLeft = Math.abs(state.playerX - LEFT_DOOR_X) <= DOOR_INTERACT_DIST;
+            const nearRight = Math.abs(state.playerX - RIGHT_DOOR_X) <= DOOR_INTERACT_DIST;
+            const doorKey = `${nearLeft}_${nearRight}`;
+            if (doorKey !== state.lastDoorState) {
+                state.lastDoorState = doorKey;
+                btnExitLeft.disabled = !nearLeft;
+                btnExitRight.disabled = !nearRight;
+                if (nearLeft) {
+                    btnExitLeft.textContent = '↩️ ออกประตูซ้าย (หันหลังกลับ)';
+                    btnExitLeft.classList.add('door-btn-left');
+                } else {
+                    btnExitLeft.textContent = '↩️ หันหลังกลับ (ยังไม่ถึง)';
+                    btnExitLeft.classList.remove('door-btn-left');
+                }
+                if (nearRight) {
+                    btnExitRight.textContent = '🚪 ออกประตูขวา (ไปต่อ) →';
+                    btnExitRight.classList.add('door-btn-right');
+                } else {
+                    btnExitRight.textContent = '🚪 ไปต่อ (ยังไม่ถึง)';
+                    btnExitRight.classList.remove('door-btn-right');
+                }
+            }
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, viewW, viewH);
+
+            ctx.save();
+            ctx.scale(renderScale, renderScale);
+            ctx.translate(-state.cameraX, 0);
+
+            drawCorridorBackground(state.cameraX);
+            drawDoors();
+            drawSignsAndAnimePosters();
+            drawBenchAndVendingMachine();
+            drawActiveAnomalies();
+            drawPlayerCharacter(state.playerX, FLOOR_Y, state.facing, false);
+
+            ctx.restore();
+
+            drawDimensionLensOverlay();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            render();
+
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 10. CONTROLS, RESIZE & MODALS
+        // ==========================================
+        function resizeCanvas() {
+            const rect = gameFrame.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = Math.max(320, Math.floor(rect.width));
+            viewH = Math.max(200, Math.floor(rect.height));
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            renderScale = viewH / VIRTUAL_HEIGHT;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => resizeCanvas()).observe(gameFrame);
+        }
+
+        function resetMovementKeys() {
+            state.keys.left = false;
+            state.keys.right = false;
+            state.keys.shift = false;
+            state.playerVx = 0;
+            btnLeft.classList.remove('pressed');
+            btnRight.classList.remove('pressed');
+        }
+
+        function toggleLens() {
+            if (!state.started || state.paused || state.won) return;
+            state.lensActive = !state.lensActive;
+            btnLens.classList.toggle('active-lens', state.lensActive);
+            AudioEngine.playLens(state.lensActive);
+            showToast(state.lensActive ? '👁️ เปิดเลนส์มิติคู่ขนาน — สแกนหาสิ่งลี้ลับ' : '👁️ ปิดเลนส์มิติ');
+        }
+
+        function openDialogue() {
+            if (!state.started || state.won) return;
+            resetMovementKeys();
+            state.paused = true;
+            const pool = state.activeAnomaly ? ANOMALY_DIALOGUES : NORMAL_DIALOGUES;
+            const item = pool[state.dialogueIdx % pool.length];
+            state.dialogueIdx++;
+            document.getElementById('dlgSpeaker').textContent = item.speaker;
+            document.getElementById('dlgMood').textContent = item.mood;
+            document.getElementById('dlgText').textContent = item.text;
+            modalDialogue.classList.remove('hidden');
+            AudioEngine.playClick();
+        }
+
+        function renderCodexModal() {
+            document.getElementById('codexSubtitle').textContent = `ค้นพบแล้ว ${discoveredSet.size} / 1,000 รายการ (เรียงตามรายการที่พบล่าสุดก่อน)`;
+            const listEl = document.getElementById('codexList');
+            // Show discovered items first, plus first 60 entries so DOM remains super fast
+            const discoveredList = ANOMALIES.filter(a => discoveredSet.has(a.id));
+            const undiscoveredSample = ANOMALIES.filter(a => !discoveredSet.has(a.id)).slice(0, 60);
+            const displayList = [...discoveredList, ...undiscoveredSample];
+
+            listEl.innerHTML = displayList.map(a => {
+                const found = discoveredSet.has(a.id);
+                return `
+                    <div class="p-2.5 rounded-xl border ${found ? 'bg-slate-950 border-cyan-500/50' : 'bg-slate-950/40 border-slate-800 opacity-60'}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-mono font-bold ${found ? 'text-cyan-300' : 'text-slate-500'}">${a.code}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${a.cat}</span>
+                        </div>
+                        <div class="font-bold text-slate-100 mb-0.5">${found ? a.name : '??? (ยังไม่ค้นพบ)'}</div>
+                        <div class="text-[11px] text-slate-400">${found ? a.hint : 'สำรวจทางเดินหรือใช้เลนส์มิติเพื่อปลดล็อกข้อมูล'}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Keyboard Listeners
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = true;
+            if (e.key === 'Shift') state.keys.shift = true;
+            if ((e.key === ' ' || e.key === 'e' || e.key === 'E') && !e.repeat) {
+                e.preventDefault();
+                toggleLens();
+            }
+            if ((e.key === 'c' || e.key === 'C') && !e.repeat && !btnTalkBench.classList.contains('hidden')) {
+                openDialogue();
+            }
+            if ((e.key === 'f' || e.key === 'F' || e.key === 'Enter') && !e.repeat) {
+                if (!btnExitLeft.disabled) handleDoorExit('left');
+                else if (!btnExitRight.disabled) handleDoorExit('right');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = false;
+            if (e.key === 'Shift') state.keys.shift = false;
+        });
+
+        window.addEventListener('blur', resetMovementKeys);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) resetMovementKeys();
+        });
+
+        // Hold Buttons for Left/Right Walk (Tap = Step, Hold = Walk, Release = Instant Stop)
+        function bindHoldButton(btn, keyName) {
+            const press = (e) => {
+                e.preventDefault();
+                AudioEngine.ensureCtx();
+                state.keys[keyName] = true;
+                btn.classList.add('pressed');
+            };
+            const release = (e) => {
+                if (e) e.preventDefault();
+                state.keys[keyName] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('pointerdown', press);
+            btn.addEventListener('pointerup', release);
+            btn.addEventListener('pointerleave', release);
+            btn.addEventListener('pointercancel', release);
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+        bindHoldButton(btnLeft, 'left');
+        bindHoldButton(btnRight, 'right');
+
+        // Canvas Click/Tap on Doors or Bench Man
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!state.started || state.paused || state.won) return;
+            AudioEngine.ensureCtx();
+            const rect = canvas.getBoundingClientRect();
+            const worldX = ((e.clientX - rect.left) / renderScale) + state.cameraX;
+            if (Math.abs(worldX - LEFT_DOOR_X) < 70 && !btnExitLeft.disabled) {
+                handleDoorExit('left');
+            } else if (Math.abs(worldX - RIGHT_DOOR_X) < 70 && !btnExitRight.disabled) {
+                handleDoorExit('right');
+            } else if (Math.abs(worldX - 1520) < 85 && !btnTalkBench.classList.contains('hidden')) {
+                openDialogue();
+            }
+        });
+
+        // Action Buttons
+        btnLens.addEventListener('click', toggleLens);
+        btnExitLeft.addEventListener('click', () => handleDoorExit('left'));
+        btnExitRight.addEventListener('click', () => handleDoorExit('right'));
+        btnTalkBench.addEventListener('click', openDialogue);
+
+        document.getElementById('btnStartGame').addEventListener('click', () => {
+            AudioEngine.ensureCtx();
+            AudioEngine.playClick();
+            AudioEngine.startBGM();
+            state.started = true;
+            startOverlay.classList.add('hidden');
+            setupLoop(0, 'fromLeft');
+        });
+
+        document.getElementById('btnPlayAgain').addEventListener('click', () => {
+            AudioEngine.playClick();
+            state.won = false;
+            state.loopNumber = 1;
+            winOverlay.classList.add('hidden');
+            setupLoop(0, 'fromLeft');
+        });
+
+        // Modals
+        document.getElementById('btnManual').addEventListener('click', () => {
+            AudioEngine.playClick();
+            resetMovementKeys();
+            state.paused = true;
+            modalManual.classList.remove('hidden');
+        });
+        document.getElementById('btnCloseManual').addEventListener('click', () => {
+            AudioEngine.playClick();
+            state.paused = false;
+            modalManual.classList.add('hidden');
+        });
+
+        document.getElementById('btnCodex').addEventListener('click', () => {
+            AudioEngine.playClick();
+            resetMovementKeys();
+            state.paused = true;
+            renderCodexModal();
+            modalCodex.classList.remove('hidden');
+        });
+        document.getElementById('btnCloseCodex').addEventListener('click', () => {
+            AudioEngine.playClick();
+            state.paused = false;
+            modalCodex.classList.add('hidden');
+        });
+
+        document.getElementById('btnNextDialogue').addEventListener('click', openDialogue);
+        const closeDialogue = () => {
+            AudioEngine.playClick();
+            state.paused = false;
+            modalDialogue.classList.add('hidden');
+        };
+        document.getElementById('btnCloseDialogue').addEventListener('click', closeDialogue);
+        document.getElementById('btnCloseDialogue2').addEventListener('click', closeDialogue);
+
+        // Music & Sound Toggles
+        const btnMusic = document.getElementById('btnMusic');
+        btnMusic.addEventListener('click', () => {
+            state.musicEnabled = !state.musicEnabled;
+            btnMusic.textContent = state.musicEnabled ? '🎵 เพลง: ON' : '🎵 เพลง: OFF';
+            AudioEngine.playClick();
+        });
+
+        const btnSound = document.getElementById('btnSound');
+        btnSound.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            btnSound.textContent = state.soundEnabled ? '🔊' : '🔇';
+            if (state.soundEnabled) AudioEngine.playClick();
+        });
+
+        // Initialize
+        function initGame() {
+            resizeCanvas();
+            setupLoop(0, 'fromLeft');
+            updateProgressUI();
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        if (document.readyState === 'complete') {
+            initGame();
+        } else {
+            window.addEventListener('load', initGame);
+        }
+    })();
+    </script>
+</body>
+</html>
